@@ -1,0 +1,272 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FRONEXAA HOME DECOR</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8f6f1;color:#302d28;font-family:Arial,sans-serif}
+header{background:#eae2d5;padding:24px 15px;text-align:center}
+header h1{letter-spacing:4px;margin:0;font-size:27px}
+header p{letter-spacing:3px;font-size:12px}
+.hero{text-align:center;padding:35px 15px}
+.hero h2{font-size:30px}
+.search{width:90%;max-width:450px;padding:13px;border:1px solid #ccc;border-radius:25px}
+.container{padding:20px;max-width:1100px;margin:auto}
+.products{display:grid;grid-template-columns:repeat(2,1fr);gap:15px}
+.card{background:white;border-radius:12px;overflow:hidden;box-shadow:0 2px 9px #0001}
+.card img{width:100%;height:180px;object-fit:cover;background:#eee}
+.card-info{padding:12px}
+.card h3{font-size:15px}
+.price{font-weight:bold;font-size:18px}
+.buy{display:block;text-align:center;padding:10px;margin-top:8px;border-radius:6px;text-decoration:none;color:white;background:#806b50;font-size:13px}
+.buy.flip{background:#2874f0}
+.admin{background:white;padding:20px;border-radius:12px;margin:30px auto;max-width:550px}
+input{width:100%;padding:12px;margin:7px 0;border:1px solid #ddd;border-radius:7px}
+button{padding:12px;background:#766044;color:white;border:0;border-radius:7px;margin:5px 0;cursor:pointer}
+.hidden{display:none}
+footer{text-align:center;background:#eae2d5;padding:25px;margin-top:40px}
+@media(min-width:650px){.products{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+
+<header>
+<h1>FRONEXAA</h1>
+<p>HOME DECOR</p>
+<small>MAKE YOUR HOME BEAUTIFUL</small>
+</header>
+
+<section class="hero">
+<h2>Discover Your Style</h2>
+<p>Beautiful products for beautiful homes.</p>
+<input class="search" id="search" placeholder="Search products...">
+</section>
+
+<main class="container">
+<h2>Our Collection</h2>
+<div class="products" id="products">
+Loading products...
+</div>
+</main>
+
+<section class="container">
+<div class="admin">
+<h2>Admin Login</h2>
+<div id="login">
+<input id="email" type="email" placeholder="Admin Email">
+<input id="password" type="password" placeholder="Admin Password">
+<button onclick="login()">Login</button>
+<p id="loginMessage"></p>
+</div>
+
+<div id="dashboard" class="hidden">
+<h3>Admin Dashboard</h3>
+<p>Add or manage your products.</p>
+
+<input id="pname" placeholder="Product Name">
+<input id="price" type="number" placeholder="Product Price">
+<input id="meesho" type="url" placeholder="Meesho Product Link">
+<input id="flipkart" type="url" placeholder="Flipkart Product Link">
+<label>Product Image</label>
+<input id="photo" type="file" accept="image/*">
+
+<button onclick="saveProduct()">Save Product</button>
+<button onclick="resetForm()">Clear Form</button>
+<button onclick="logout()">Logout</button>
+<p id="adminMessage"></p>
+<div id="manage"></div>
+</div>
+</div>
+</section>
+
+<footer>
+<h3>FRONEXAA HOME DECOR</h3>
+<p>Thank you for visiting our store.</p>
+</footer>
+
+<script>
+const SB_URL="https://vxrfxaajhmxpcfutehwe.supabase.co";
+const SB_KEY="sb_publishable_WlbK5iitlmq69X0x870_Rg_erX4E9mW";
+
+const db=supabase.createClient(SB_URL,SB_KEY);
+
+let session=null;
+let editingId=null;
+let allProducts=[];
+
+function safe(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+function validLink(value){
+ try{
+ const u=new URL(value);
+ return u.protocol==="https:"||u.protocol==="http:";
+ }catch{return false;}
+}
+
+async function loadProducts(){
+ const {data,error}=await db.from("products")
+ .select("*").order("id",{ascending:false});
+
+ if(error){
+ document.getElementById("products").textContent="Unable to load products.";
+ return;
+ }
+ allProducts=data||[];
+ renderProducts();
+ renderManage();
+}
+
+function renderProducts(){
+ const q=document.getElementById("search").value.toLowerCase();
+ const list=allProducts.filter(p=>p.name.toLowerCase().includes(q));
+ const box=document.getElementById("products");
+
+ if(!list.length){
+ box.textContent="No products available yet.";
+ return;
+ }
+
+ box.innerHTML=list.map(p=>`
+ <article class="card">
+ <img src="${validLink(p.image_url)?safe(p.image_url):''}" alt="${safe(p.name)}" loading="lazy">
+ <div class="card-info">
+ <h3>${safe(p.name)}</h3>
+ <div class="price">${p.price==null?"": "₹"+safe(p.price)}</div>
+ ${validLink(p.meesho_url)?`<a class="buy" href="${safe(p.meesho_url)}" target="_blank" rel="noopener">Buy on Meesho</a>`:""}
+ ${validLink(p.flipkart_url)?`<a class="buy flip" href="${safe(p.flipkart_url)}" target="_blank" rel="noopener">Buy on Flipkart</a>`:""}
+ </div></article>
+ `).join("");
+}
+
+document.getElementById("search").addEventListener("input",renderProducts);
+
+async function login(){
+ const email=document.getElementById("email").value;
+ const password=document.getElementById("password").value;
+ const msg=document.getElementById("loginMessage");
+
+ const {error}=await db.auth.signInWithPassword({email,password});
+ if(error){msg.textContent=error.message;return;}
+ msg.textContent="";
+}
+
+function updateAuth(){
+ document.getElementById("login").classList.toggle("hidden",!!session);
+ document.getElementById("dashboard").classList.toggle("hidden",!session);
+ if(session)renderManage();
+}
+
+db.auth.onAuthStateChange((_event,newSession)=>{
+ session=newSession;
+ updateAuth();
+});
+
+async function logout(){
+ await db.auth.signOut();
+ resetForm();
+}
+
+function resetForm(){
+ editingId=null;
+ ["pname","price","meesho","flipkart","photo"].forEach(id=>{
+ document.getElementById(id).value="";
+ });
+}
+
+async function saveProduct(){
+ if(!session)return;
+
+ const msg=document.getElementById("adminMessage");
+ const name=document.getElementById("pname").value.trim();
+ const price=document.getElementById("price").value;
+ const meesho=document.getElementById("meesho").value.trim();
+ const flipkart=document.getElementById("flipkart").value.trim();
+ const file=document.getElementById("photo").files[0];
+
+ if(!name){msg.textContent="Product name required.";return;}
+ if(meesho&&!validLink(meesho)){msg.textContent="Invalid Meesho URL.";return;}
+ if(flipkart&&!validLink(flipkart)){msg.textContent="Invalid Flipkart URL.";return;}
+
+ let imageUrl=editingId?
+ allProducts.find(p=>p.id===editingId)?.image_url:null;
+
+ if(file){
+ if(!file.type.startsWith("image/")||file.size>5*1024*1024){
+ msg.textContent="Choose an image under 5 MB.";return;
+ }
+ const path=Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+ const {error:uploadError}=await db.storage.from("product-images")
+ .upload(path,file,{upsert:false});
+ if(uploadError){msg.textContent=uploadError.message;return;}
+
+ const {data}=db.storage.from("product-images").getPublicUrl(path);
+ imageUrl=data.publicUrl;
+ }
+
+ const product={
+ name,
+ price:price?Number(price):null,
+ image_url:imageUrl,
+ meesho_url:meesho||null,
+ flipkart_url:flipkart||null
+ };
+
+ const result=editingId
+ ?await db.from("products").update(product).eq("id",editingId)
+ :await db.from("products").insert(product);
+
+ if(result.error){msg.textContent=result.error.message;return;}
+
+ msg.textContent="Product saved successfully!";
+ resetForm();
+ await loadProducts();
+}
+
+function renderManage(){
+ if(!session)return;
+ const box=document.getElementById("manage");
+ box.innerHTML="<h3>Manage Products</h3>"+allProducts.map(p=>`
+ <div style="border-top:1px solid #ddd;padding:10px">
+ <b>${safe(p.name)}</b>
+ <br>
+ <button onclick="editProduct(${p.id})">Edit</button>
+ <button onclick="deleteProduct(${p.id})">Delete</button>
+ </div>`).join("");
+}
+
+function editProduct(id){
+ const p=allProducts.find(x=>x.id===id);
+ if(!p)return;
+ editingId=id;
+ document.getElementById("pname").value=p.name||"";
+ document.getElementById("price").value=p.price??"";
+ document.getElementById("meesho").value=p.meesho_url||"";
+ document.getElementById("flipkart").value=p.flipkart_url||"";
+ document.getElementById("adminMessage").textContent="Editing product. Select a new image only if you want to replace it.";
+ window.scrollTo({top:document.querySelector(".admin").offsetTop,behavior:"smooth"});
+}
+
+async function deleteProduct(id){
+ if(!confirm("Delete this product?"))return;
+ const {error}=await db.from("products").delete().eq("id",id);
+ if(error){alert(error.message);return;}
+ await loadProducts();
+}
+
+db.auth.getSession().then(({data})=>{
+ session=data.session;
+ updateAuth();
+});
+
+loadProducts();
+</script>
+</body>
+</html>
